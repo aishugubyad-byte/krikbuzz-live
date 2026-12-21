@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Krikbuzz Live</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-md mx-auto min-h-screen flex flex-col border-x border-slate-800">
+    <header class="bg-emerald-700 p-4 sticky top-0 z-10 shadow">
+      <div class="flex justify-between items-center">
+        <div>
+          <span class="text-xs uppercase tracking-wider bg-red-600 px-2 py-0.5 rounded font-bold">● LIVE</span>
+          <h1 class="text-lg font-bold mt-1">IND vs AUS</h1>
+        </div>
+        <div class="text-right">
+          <div id="scoreDisplay" class="text-3xl font-extrabold">0/0</div>
+          <div id="oversDisplay" class="text-xs text-emerald-100">0.0 ov · RR 0.00</div>
+        </div>
+      </div>
+      <div class="mt-2 flex justify-between items-center text-xs text-emerald-100">
+        <span id="connStatus">Connecting...</span>
+        <button id="authBtn" class="bg-white/20 px-2.5 py-1 rounded hover:bg-white/30">Login / Signup</button>
+      </div>
+    </header>
+
+    <nav class="grid grid-cols-4 bg-slate-900 border-b border-slate-800 text-xs font-semibold">
+      <button onclick="showTab('feed')" class="tab-btn py-3 border-b-2 border-emerald-500 text-emerald-400" data-tab="feed">Feed</button>
+      <button onclick="showTab('predict')" class="tab-btn py-3 border-b-2 border-transparent text-slate-400" data-tab="predict">Predict</button>
+      <button onclick="showTab('chat')" class="tab-btn py-3 border-b-2 border-transparent text-slate-400" data-tab="chat">Chat</button>
+      <button onclick="showTab('ask')" class="tab-btn py-3 border-b-2 border-transparent text-slate-400" data-tab="ask">Ask AI</button>
+    </nav>
+
+    <main class="flex-1 p-4 space-y-3 overflow-y-auto">
+      <section id="tab-feed" class="space-y-2">
+        <div id="feedList" class="space-y-2">
+          <div class="text-sm text-slate-400 text-center py-6">Waiting for live deliveries...</div>
+        </div>
+      </section>
+
+      <section id="tab-predict" class="hidden space-y-4">
+        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+          <h2 class="font-bold text-sm mb-2">Predict Runs for Next Over</h2>
+          <p id="predictOverLabel" class="text-xs text-slate-400 mb-3">Over 2 (locks when over starts)</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="submitPrediction('0-5')" class="bg-slate-800 hover:bg-emerald-600 py-2 rounded text-sm font-bold">0–5</button>
+            <button onclick="submitPrediction('6-10')" class="bg-slate-800 hover:bg-emerald-600 py-2 rounded text-sm font-bold">6–10</button>
+            <button onclick="submitPrediction('11+')" class="bg-slate-800 hover:bg-emerald-600 py-2 rounded text-sm font-bold">11+</button>
+          </div>
+          <p id="predictMsg" class="text-xs mt-2 text-emerald-400"></p>
+        </div>
+        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800">
+          <h2 class="font-bold text-sm mb-2">Leaderboard</h2>
+          <div id="leaderboardList" class="text-xs space-y-1 text-slate-300">No predictions scored yet.</div>
+        </div>
+      </section>
+
+      <section id="tab-chat" class="hidden flex flex-col gap-3">
+        <div id="chatList" class="bg-slate-900 rounded-xl border border-slate-800 p-3 h-72 overflow-y-auto space-y-2 text-sm">
+          <div class="text-xs text-slate-500">Live fan chat (rate limit: 5 msg / 10s, AI moderated).</div>
+        </div>
+        <div class="flex gap-2">
+          <input id="chatInput" type="text" placeholder="Say something..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <button onclick="sendChat()" class="bg-emerald-600 px-4 py-2 rounded-lg text-sm font-bold">Send</button>
+        </div>
+        <p id="chatMsg" class="text-xs text-red-400"></p>
+      </section>
+
+      <section id="tab-ask" class="hidden space-y-3">
+        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+          <h2 class="font-bold text-sm">Ask the Match (Grounded AI)</h2>
+          <input id="askInput" type="text" placeholder="e.g. Who is the top scorer?" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <button onclick="askMatch()" class="w-full bg-emerald-600 py-2 rounded-lg text-sm font-bold">Ask</button>
+          <div id="askAnswer" class="text-sm text-emerald-300 pt-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="authModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl p-5 w-full max-w-xs space-y-3">
+      <h2 class="font-bold text-base">Fan Account</h2>
+      <input id="authName" type="text" placeholder="Name (for signup)" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm" />
+      <input id="authEmail" type="email" placeholder="Email" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm" />
+      <input id="authPass" type="password" placeholder="Password" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm" />
+      <div class="flex gap-2">
+        <button onclick="doAuth('login')" class="flex-1 bg-emerald-600 py-2 rounded text-sm font-bold">Login</button>
+        <button onclick="doAuth('signup')" class="flex-1 bg-slate-700 py-2 rounded text-sm font-bold">Signup</button>
+      </div>
+      <p id="authErr" class="text-xs text-red-400"></p>
+      <button onclick="toggleAuthModal(false)" class="w-full text-xs text-slate-400 pt-1">Close</button>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('kb_token') || '';
+    let userName = localStorage.getItem('kb_user') || '';
+    let lastSeq = 0;
+    let currentOver = 1;
+    let currentInnings = 1;
+
+    function updateAuthUI() {
+      document.getElementById('authBtn').textContent = userName ? userName : 'Login / Signup';
+    }
+    updateAuthUI();
+
+    document.getElementById('authBtn').onclick = () => toggleAuthModal(true);
+    function toggleAuthModal(show) {
+      document.getElementById('authModal').classList.toggle('hidden', !show);
+    }
+
+    function showTab(name) {
+      ['feed', 'predict', 'chat', 'ask'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('border-emerald-500', active);
+        btn.classList.toggle('text-emerald-400', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      if (name === 'predict') loadLeaderboard();
+    }
+
+    async function doAuth(mode) {
+      const email = document.getElementById('authEmail').value;
+      const password = document.getElementById('authPass').value;
+      const name = document.getElementById('authName').value || email.split('@')[0];
+      const errEl = document.getElementById('authErr');
+      errEl.textContent = '';
+      const res = await fetch('/api/auth/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mode === 'signup' ? { email, password, name } : { email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.detail || 'Auth failed'; return; }
+      token = data.token;
+      userName = data.user.name;
+      localStorage.setItem('kb_token', token);
+      localStorage.setItem('kb_user', userName);
+      updateAuthUI();
+      toggleAuthModal(false);
+    }
+
+    function addBall(b) {
+      if (b.seq <= lastSeq) return;
+      lastSeq = b.seq;
+      currentOver = b.over;
+      currentInnings = b.innings;
+      document.getElementById('predictOverLabel').textContent = 'Over ' + (currentOver + 1) + ' (locks when over starts)';
+
+      if (b.scorecard) {
+        document.getElementById('scoreDisplay').textContent = b.scorecard.runs + '/' + b.scorecard.wickets;
+        document.getElementById('oversDisplay').textContent = b.scorecard.overs + ' ov · RR ' + b.scorecard.run_rate;
+      }
+
+      const list = document.getElementById('feedList');
+      if (list.children.length === 1 && list.textContent.includes('Waiting')) list.innerHTML = '';
+      const badgeColor = b.is_wicket ? 'bg-red-600' : (b.event_type === '6' ? 'bg-purple-600' : (b.event_type === '4' ? 'bg-emerald-600' : 'bg-slate-700'));
+      const div = document.createElement('div');
+      div.id = 'ball-' + b.seq;
+      div.className = 'bg-slate-900 border border-slate-800 rounded-lg p-3 flex gap-3 items-start';
+      div.innerHTML =
+        '<span class="' + badgeColor + ' text-xs font-extrabold w-8 h-8 rounded-full flex items-center justify-center shrink-0">' + b.event_type.toUpperCase() + '</span>' +
+        '<div class="flex-1 text-xs">' +
+          '<div class="font-bold text-slate-200">' + (b.over - 1) + '.' + b.ball + ' · ' + b.bowler + ' to ' + b.batter + '</div>' +
+          '<div id="comm-' + b.seq + '" class="text-slate-400 mt-0.5">' + b.commentary + '</div>' +
+        '</div>';
+      list.prepend(div);
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(proto + '://' + location.host + '/ws?matchId=demo&since=' + lastSeq);
+      ws.onopen = () => document.getElementById('connStatus').textContent = 'Connected (Live)';
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'ball') addBall(msg);
+        if (msg.type === 'commentary') {
+          const el = document.getElementById('comm-' + msg.seq);
+          if (el) el.textContent = msg.commentary;
+        }
+        if (msg.type === 'chat') {
+          const list = document.getElementById('chatList');
+          const d = document.createElement('div');
+          d.innerHTML = '<span class="font-bold text-emerald-400">' + msg.user + ':</span> ' + msg.text;
+          list.appendChild(d);
+          list.scrollTop = list.scrollHeight;
+        }
+      };
+      ws.onclose = () => {
+        document.getElementById('connStatus').textContent = 'Reconnecting...';
+        setTimeout(connectWS, 1500);
+      };
+    }
+
+    async function submitPrediction(bucket) {
+      const msgEl = document.getElementById('predictMsg');
+      if (!token) { toggleAuthModal(true); return; }
+      const res = await fetch('/api/matches/demo/predictions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ innings: currentInnings, over: currentOver + 1, bucket }),
+      });
+      const data = await res.json();
+      msgEl.textContent = res.ok ? 'Saved ' + bucket + ' for Over ' + (currentOver + 1) + '!' : (data.detail || 'Error');
+    }
+
+    async function loadLeaderboard() {
+      const res = await fetch('/api/matches/demo/leaderboard');
+      const data = await res.json();
+      const el = document.getElementById('leaderboardList');
+      if (!data.leaderboard.length) { el.textContent = 'No predictions yet.'; return; }
+      el.innerHTML = data.leaderboard.map((u, i) =>
+        '<div class="flex justify-between py-1 border-b border-slate-800"><span>#' + (i + 1) + ' ' + u.user_name + '</span><span class="font-bold text-emerald-400">' + u.total_points + ' pts</span></div>'
+      ).join('');
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const msgEl = document.getElementById('chatMsg');
+      msgEl.textContent = '';
+      if (!token) { toggleAuthModal(true); return; }
+      const res = await fetch('/api/matches/demo/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ text: input.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) { msgEl.textContent = data.detail || 'Blocked'; return; }
+      input.value = '';
+    }
+
+    async function askMatch() {
+      const q = document.getElementById('askInput').value;
+      const res = await fetch('/api/matches/demo/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await res.json();
+      document.getElementById('askAnswer').textContent = data.answer;
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
